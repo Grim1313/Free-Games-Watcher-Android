@@ -5,6 +5,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.res.Configuration
 import android.view.ContextThemeWrapper
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -25,7 +26,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -55,8 +55,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.fromHtml
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import bz.fgw.android.data.FilterPreferences
@@ -81,10 +87,17 @@ internal fun SettingsScreen(
 ) {
     var page by rememberSaveable(initialPage) { mutableStateOf(initialPage) }
     var search by rememberSaveable { mutableStateOf("") }
-    BackHandler(enabled = page != null) { page = if (page == "country") "catalog" else null }
+    fun goBack() {
+        page = when (page) {
+            "country" -> "catalog"
+            "policy" -> "privacy"
+            else -> null
+        }
+    }
+    BackHandler(enabled = page != null, onBack = ::goBack)
     var quietError by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf<String?>(null) }
-    var showPrivacyPolicy by rememberSaveable { mutableStateOf(false) }
+    val policyTitle = text.choose("Политика конфиденциальности", "Privacy policy")
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var testBusy by remember { mutableStateOf(false) }
@@ -124,12 +137,15 @@ internal fun SettingsScreen(
     var markQuery by rememberSaveable { mutableStateOf("") }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (page != null) IconButton(onClick = { page = if (page == "country") "catalog" else null }) {
+            if (page != null) IconButton(onClick = ::goBack) {
                 AppIcon("back", label = text.back)
             }
             Text(
-                if (page == "country") text.choose("Страна каталога", "Catalog country")
-                else destinations.find { it.id == page }?.title ?: text.settings,
+                when (page) {
+                    "country" -> text.choose("Страна каталога", "Catalog country")
+                    "policy" -> policyTitle
+                    else -> destinations.find { it.id == page }?.title ?: text.settings
+                },
                 style = MaterialTheme.typography.titleLarge.let { if (page == "help") it.copy(fontSize = (it.fontSize.value - 1).sp) else it },
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
@@ -352,11 +368,12 @@ internal fun SettingsScreen(
                         "Приложение проверяет недельную ленту и каталог Epic, а оценку игроков запрашивает у API рейтингов Epic. При неполном ответе каталога EGData получает IP-адрес, страну и параметры поиска. Если Epic не вернул оценку, EGData получает IP-адрес и идентификатор предложения.",
                         "The app checks the Epic weekly feed and catalog and requests player ratings from Epic’s ratings API. For incomplete catalog results, EGData receives your IP address, country and search parameters. When Epic supplies no rating, EGData receives your IP address and the offer ID.",
                     ), style = MaterialTheme.typography.bodySmall)
-                    TextButton(onClick = { showPrivacyPolicy = true }) {
-                        Text(text.choose("Политика конфиденциальности", "Privacy policy (Russian)"))
+                    TextButton(onClick = { page = "policy" }) {
+                        Text(policyTitle)
                     }
                 }
             }
+            if (page == "policy") item { PrivacyPolicy(text) }
             if (page == "about") item {
                 SettingsGroup("") {
                     Text("Free Games Watcher · $version", style = MaterialTheme.typography.titleMedium)
@@ -371,21 +388,6 @@ internal fun SettingsScreen(
             }
             item { Box(Modifier.padding(bottom = 12.dp)) }
         }
-    }
-    if (showPrivacyPolicy) {
-        val resources = LocalResources.current
-        val policy = remember(resources) {
-            resources.openRawResource(bz.fgw.android.R.raw.privacy_ru)
-                .bufferedReader(Charsets.UTF_8).use { it.readText().trimEnd() }
-        }
-        AlertDialog(
-            onDismissRequest = { showPrivacyPolicy = false },
-            title = { Text(text.choose("Политика конфиденциальности", "Privacy policy (Russian)")) },
-            text = { Text(policy, modifier = Modifier.verticalScroll(rememberScrollState())) },
-            confirmButton = {
-                TextButton(onClick = { showPrivacyPolicy = false }) { Text(text.choose("Закрыть", "Close")) }
-            },
-        )
     }
     if (confirmClear != null) AlertDialog(
         onDismissRequest = { confirmClear = null },
@@ -411,6 +413,33 @@ internal fun SettingsScreen(
             confirmButton = { TextButton(onClick = { quietError = false }) { Text(text.okay) } },
         )
     }
+}
+
+@Composable
+private fun PrivacyPolicy(text: UiText) {
+    val resources = LocalResources.current
+    val context = LocalContext.current
+    val uriHandler = LocalUriHandler.current
+    val linkColor = MaterialTheme.colorScheme.primary
+    val policy = remember(resources, text.language, linkColor, uriHandler, context) {
+        val resource = if (text.language == "en") bz.fgw.android.R.raw.privacy_en else bz.fgw.android.R.raw.privacy_ru
+        val html = resources.openRawResource(resource).bufferedReader(Charsets.UTF_8).use { it.readText() }
+        AnnotatedString.fromHtml(
+            htmlString = html,
+            linkStyles = TextLinkStyles(SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline)),
+            linkInteractionListener = { link ->
+                if (link is LinkAnnotation.Url) {
+                    try {
+                        uriHandler.openUri(link.url)
+                    } catch (_: IllegalArgumentException) {
+                        val message = text.choose("Нет приложения для открытия ссылки", "No app can open this link")
+                        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                    }
+                }
+            },
+        )
+    }
+    Text(policy)
 }
 
 @Composable

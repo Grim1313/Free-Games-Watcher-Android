@@ -44,7 +44,7 @@ internal fun settingsDestinations(text: UiText, version: String) = listOf(
     SettingsDestination("diagnostics", text.choose("Диагностика источников", "Source diagnostics"), text.choose("Последние проверки · ошибки · отчёт", "Recent checks · errors · report"), "refresh",
         text.choose("состояние источник запросы скопировать журнал лог экспорт оценка Epic", "status requests copy report log export Epic ratings")),
     SettingsDestination("privacy", text.choose("Данные и приватность", "Data and privacy"), text.choose("Хранение и обращения к сервисам", "Storage and service requests"), "info",
-        text.choose("конфиденциальность EGData", "privacy EGData")),
+        text.choose("политика конфиденциальности конфиденциальность EGData", "privacy policy EGData")),
     SettingsDestination("about", text.choose("О приложении", "About"), "Free Games Watcher · $version", "info",
         text.choose("версия обновления GitHub сайт сброс", "version updates GitHub website reset")),
 )

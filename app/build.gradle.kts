@@ -12,8 +12,8 @@ android {
         applicationId = "bz.fgw.android"
         minSdk = 26
         targetSdk = 37
-        versionCode = 12
-        versionName = "1.0.6"
+        versionCode = 13
+        versionName = "1.0.7"
         testInstrumentationRunner = "bz.fgw.android.BetaTestRunner"
     }
     buildTypes {
