@@ -25,6 +25,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -51,6 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -82,6 +84,7 @@ internal fun SettingsScreen(
     BackHandler(enabled = page != null) { page = if (page == "country") "catalog" else null }
     var quietError by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf<String?>(null) }
+    var showPrivacyPolicy by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var testBusy by remember { mutableStateOf(false) }
@@ -349,6 +352,9 @@ internal fun SettingsScreen(
                         "Приложение проверяет недельную ленту и каталог Epic, а оценку игроков запрашивает у API рейтингов Epic. При неполном ответе каталога EGData получает IP-адрес, страну и параметры поиска. Если Epic не вернул оценку, EGData получает IP-адрес и идентификатор предложения.",
                         "The app checks the Epic weekly feed and catalog and requests player ratings from Epic’s ratings API. For incomplete catalog results, EGData receives your IP address, country and search parameters. When Epic supplies no rating, EGData receives your IP address and the offer ID.",
                     ), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { showPrivacyPolicy = true }) {
+                        Text(text.choose("Политика конфиденциальности", "Privacy policy (Russian)"))
+                    }
                 }
             }
             if (page == "about") item {
@@ -365,6 +371,21 @@ internal fun SettingsScreen(
             }
             item { Box(Modifier.padding(bottom = 12.dp)) }
         }
+    }
+    if (showPrivacyPolicy) {
+        val resources = LocalResources.current
+        val policy = remember(resources) {
+            resources.openRawResource(bz.fgw.android.R.raw.privacy_ru)
+                .bufferedReader(Charsets.UTF_8).use { it.readText().trimEnd() }
+        }
+        AlertDialog(
+            onDismissRequest = { showPrivacyPolicy = false },
+            title = { Text(text.choose("Политика конфиденциальности", "Privacy policy (Russian)")) },
+            text = { Text(policy, modifier = Modifier.verticalScroll(rememberScrollState())) },
+            confirmButton = {
+                TextButton(onClick = { showPrivacyPolicy = false }) { Text(text.choose("Закрыть", "Close")) }
+            },
+        )
     }
     if (confirmClear != null) AlertDialog(
         onDismissRequest = { confirmClear = null },
